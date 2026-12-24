@@ -29,6 +29,10 @@ Everything else is disabled (video codecs, video filters, network protocols, etc
 | Android | arm64 | .tar.gz |
 | Android | x86_64 | .tar.gz |
 
+Each iOS archive has the headers and one framework for each of `libavcodec`,
+`libavformat`, `libavutil` and `libswresample`, in `lib/`, for an app to embed
+and sign. The other platforms' archives have FFmpeg's shared libraries.
+
 Every platform and every build context (local dev, CI, release) links these
 same prebuilt artifacts at the same FFmpeg version — no system/Homebrew/MSYS2
 FFmpeg anywhere.
@@ -41,9 +45,11 @@ anything else is referenced.
 
 ## Usage in bae
 
-bae pins one release in `scripts/bae-ffmpeg-release`. `scripts/setup-ffmpeg.sh`
-installs the macOS or Linux artifact, and `scripts/build-ffmpeg-ios.sh` /
-`scripts/build-ffmpeg-android.sh` the mobile ones; each checks the download
+bae pins one release in `scripts/bae-ffmpeg-release`. bae's Bazel build
+downloads the macOS, iOS, Linux and Windows archives and checks each one against
+the checksum in `bazel/deps/dists.bzl`. For builds with cargo,
+`scripts/setup-ffmpeg.sh` installs the macOS or Linux artifact and
+`scripts/build-ffmpeg-android.sh` the Android ones; each checks the download
 before installing it and records the release it installed.
 
 ## Building locally

@@ -5,6 +5,7 @@ set -euo pipefail
 # loads only its sibling FFmpeg libraries and the platform's own libraries.
 #
 #   ./verify-dist.sh macos   <prefix>   # otool
+#   ./verify-dist.sh ios     <prefix>   # otool, over lib/<name>.framework/<name>
 #   ./verify-dist.sh linux   <prefix>   # $READELF, default readelf
 #   ./verify-dist.sh android <prefix>   # $READELF (the NDK's llvm-readelf)
 #   ./verify-dist.sh windows <prefix>   # $OBJDUMP (llvm-mingw's objdump)
@@ -14,8 +15,8 @@ set -euo pipefail
 # that configure found, a toolchain runtime) can't ship. bae checks the
 # artifacts it downloads the same way.
 
-PLATFORM="${1:?usage: verify-dist.sh <macos|linux|android|windows> <prefix>}"
-PREFIX="${2:?usage: verify-dist.sh <macos|linux|android|windows> <prefix>}"
+PLATFORM="${1:?usage: verify-dist.sh <macos|ios|linux|android|windows> <prefix>}"
+PREFIX="${2:?usage: verify-dist.sh <macos|ios|linux|android|windows> <prefix>}"
 
 failures=0
 fail() {
@@ -30,15 +31,33 @@ binaries() {
     find "$dir" -maxdepth 1 -type f -name "$2"
 }
 
+# The Mach-O libraries and programs of the dist. An iOS framework's library has
+# the framework's name.
+machos() {
+    if [[ "$PLATFORM" == macos ]]; then
+        binaries lib '*.dylib'
+        binaries bin '*'
+    else
+        local framework
+        for framework in "$PREFIX"/lib/*.framework; do
+            echo "$framework/$(basename "$framework" .framework)"
+        done
+    fi
+}
+
 case "$PLATFORM" in
-macos)
+macos | ios)
     while IFS= read -r file; do
+        if [[ ! -f "$file" ]]; then
+            fail "$file is missing"
+            continue
+        fi
         while IFS= read -r load; do
             case "$load" in
                 /usr/lib/* | /System/Library/*) ;;
                 @rpath/*) [[ -e "$PREFIX/lib/${load#@rpath/}" ]] \
                     || fail "$file loads $load, which the dist lacks" ;;
-                *) fail "$file loads $load, outside the dist and macOS" ;;
+                *) fail "$file loads $load, outside the dist and $PLATFORM" ;;
             esac
         done < <(otool -l "$file" | awk '/cmd LC_(LOAD|LOAD_WEAK|REEXPORT|LAZY_LOAD|LOAD_UPWARD)_DYLIB$/ { getline; getline; print $2 }')
         while IFS= read -r rpath; do
@@ -47,7 +66,7 @@ macos)
                 *) fail "$file has runpath $rpath, outside the dist" ;;
             esac
         done < <(otool -l "$file" | awk '/cmd LC_RPATH$/ { getline; getline; print $2 }')
-    done < <(binaries lib '*.dylib'; binaries bin '*')
+    done < <(machos)
     ;;
 linux | android)
     READELF="${READELF:-readelf}"
