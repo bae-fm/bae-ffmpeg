@@ -42,7 +42,10 @@ jobs:
 
   build-linux:
     name: Build Linux (${{ matrix.arch }})
-    runs-on: ubuntu-latest
+    # The x86_64 libraries compile on the runner itself, so the runner's glibc
+    # is the oldest glibc they load with: 2.38 on Ubuntu 24.04. A newer image,
+    # as ubuntu-latest moves to, raises it.
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         arch: [x86_64, aarch64]
