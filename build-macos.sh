@@ -35,6 +35,11 @@ DIST="$(pwd)/dist"
 
 mkdir -p "$WORKDIR" "$PREFIX" "$DEPS/lib" "$DEPS/include" "$DIST"
 
+# The lowest macOS the libraries load on, which must be no higher than the
+# lowest that bae's Mac app runs on. Without it, clang takes the version of the
+# machine that builds.
+export MACOSX_DEPLOYMENT_TARGET="14.0"
+
 CC="clang -arch $ARCH"
 export CC
 export CFLAGS="-O2 -arch $ARCH"
